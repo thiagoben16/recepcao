@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Atividades - Recepção</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="telaLogin" class="login-container">
+        <div class="login-card">
+            <h1>📋 Recepção</h1>
+            <p>Faça login para acessar os registros</p>
+
+            <form id="loginForm">
+                <label for="loginEmail">E-mail</label>
+                <input type="email" id="loginEmail" required>
+
+                <label for="loginSenha">Senha</label>
+                <input type="password" id="loginSenha" required>
+
+                <button type="submit" class="btn btn-primary">Entrar</button>
+            </form>
+
+            <p id="mensagemLogin"></p>
+        </div>
+    </div>
+
+    <main class="container" id="sistema" hidden>
+
+        <header>
+            <div>
+                <h1>📋 Controle de Atividades - Recepção</h1>
+                <p>Registro diário de demandas e atendimentos</p>
+                <small id="conexao">Conectando ao banco...</small>
+            </div>
+
+            <div class="header-actions">
+                <small id="usuarioLogado"></small>
+                <button type="button" id="btnSair" class="btn btn-danger" onclick="fazerLogout()">Sair</button>
+            </div>
+        </header>
+
+        <section class="card">
+            <h2>➕ Novo Registro de Atendimento</h2>
+
+            <form id="registroForm">
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label for="dataHora">Data e Hora</label>
+                        <input type="datetime-local" id="dataHora" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="categoria">Tipo de Demanda / Atividade</label>
+                        <select id="categoria" required>
+                            <option value="Atividades da Recepção">Atividades da Recepção</option>
+                            <option value="Telefones">Telefones (Ligações)</option>
+                            <option value="Agendamento Cadastro Único">Agendamento Cadastro Único</option>
+                            <option value="Impressão de Folha Resumo">Impressão de Folha Resumo</option>
+                            <option value="Demandas Saúde">Demandas Saúde</option>
+                            <option value="Demandas COHAB">Demandas COHAB</option>
+                            <option value="Demandas Secretaria do Idoso">Demandas Secretaria do Idoso</option>
+                            <option value="Demandas CMTU">Demandas CMTU</option>
+                            <option value="Demais Demandas">Demais Demandas</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cidadao">Nome do Cidadão / Contato</label>
+                        <input type="text" id="cidadao" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="telefone">Telefone / CPF</label>
+                        <input type="text" id="telefone">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="status">Status</label>
+                        <select id="status">
+                            <option value="Concluído">Concluído</option>
+                            <option value="Agendado">Agendado</option>
+                            <option value="Encaminhado">Encaminhado</option>
+                            <option value="Pendente">Pendente</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="descricao">Descrição / Observações</label>
+                        <input type="text" id="descricao" required>
+                    </div>
+
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        Salvar Registro
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card">
+            <div class="table-header">
+                <h2>📊 Registros Lançados</h2>
+
+                <div class="filters">
+                    <input type="text" id="buscaTexto" placeholder="Buscar registros...">
+
+                    <select id="filtroCategoria">
+                        <option value="">Todas as Demandas</option>
+                        <option value="Atividades da Recepção">Atividades da Recepção</option>
+                        <option value="Telefones">Telefones</option>
+                        <option value="Agendamento Cadastro Único">Agendamento Cadastro Único</option>
+                        <option value="Impressão de Folha Resumo">Impressão de Folha Resumo</option>
+                        <option value="Demandas Saúde">Demandas Saúde</option>
+                        <option value="Demandas COHAB">Demandas COHAB</option>
+                        <option value="Demandas Secretaria do Idoso">Demandas Secretaria do Idoso</option>
+                        <option value="Demandas CMTU">Demandas CMTU</option>
+                        <option value="Demais Demandas">Demais Demandas</option>
+                    </select>
+
+                    <button class="btn btn-danger" id="btnLimpar" type="button">
+                        Limpar Tela
+                    </button>
+                    <button class="btn btn-primary" id="btnRelatorio" type="button">
+                        🖨️ Gerar Relatório
+                    </button>
+
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Data/Hora</th>
+                            <th>Categoria</th>
+                            <th>Cidadão / Origem</th>
+                            <th>Telefone/Doc</th>
+                            <th>Descrição</th>
+                            <th>Atendente</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelaCorpo"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="sc.js"></script>
+
+</body>
+</html>
