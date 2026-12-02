@@ -633,7 +633,21 @@ function obterRegistrosFiltrados() {
             r.usuario
         ].join(' ').toLowerCase();
 
-        const dataRegistro = r.data_hora ? String(r.data_hora).slice(0, 10) : '';
+        let dataRegistro = '';
+        if (r.data_hora) {
+            const raw = String(r.data_hora).trim();
+            if (raw.includes('/')) {
+                const [dia, mes, anoResto] = raw.split('/');
+                dataRegistro = `${anoResto.slice(0, 4)}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}`;
+            } else {
+                const dt = new Date(raw);
+                if (!Number.isNaN(dt.getTime())) {
+                    dataRegistro = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                } else {
+                    dataRegistro = raw.slice(0, 10);
+                }
+            }
+        }
 
         const passouTexto = texto.includes(busca);
         const passouCategoria = !categoria || r.categoria === categoria;
@@ -643,6 +657,7 @@ function obterRegistrosFiltrados() {
         return passouTexto && passouCategoria && passouInicio && passouFim;
     });
 }
+
 
 
 // RENDERIZAR TABELA
