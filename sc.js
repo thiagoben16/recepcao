@@ -53,7 +53,7 @@ async function fazerLogin(evento) {
 
         const meta = dados.user?.user_metadata || {};
         tokenUsuario = dados.access_token;
-        emailUsuario = meta.display_name || meta.full_name || meta.name || email.split('@');
+        emailUsuario = meta.display_name || meta.full_name || meta.name || email.split('@')[0];
 
         localStorage.setItem('sb_access_token', tokenUsuario);
         localStorage.setItem('sb_user_email', emailUsuario);
@@ -160,6 +160,7 @@ async function iniciarSistema() {
 
 // GERAR E IMPRIMIR RELATÓRIO GERENCIAL
 
+
 function gerarRelatorio() {
     const busca = el('buscaTexto') ? el('buscaTexto').value.toLowerCase().trim() : '';
     const categoria = el('filtroCategoria') ? el('filtroCategoria').value : '';
@@ -169,6 +170,8 @@ function gerarRelatorio() {
             r.cidadao,
             r.descricao,
             r.telefone,
+            r.CPF,
+            r.cpf,
             r.categoria,
             r.usuario
         ].join(' ').toLowerCase();
@@ -186,16 +189,27 @@ function gerarRelatorio() {
     const dataEmissao = new Date().toLocaleString('pt-BR');
     const filtroTitulo = categoria || 'Todas as Demandas';
 
+    // Período automático (data mais antiga até a mais recente dos registros filtrados)
+    const datasValidas = filtrados
+        .map(r => new Date(r.data_hora))
+        .filter(d => !Number.isNaN(d.getTime()))
+        .sort((a, b) => a - b);
+
+    const periodoTexto = datasValidas.length
+        ? `${datasValidas[0].toLocaleDateString('pt-BR')} até ${datasValidas[datasValidas.length - 1].toLocaleDateString('pt-BR')}`
+        : 'Período não informado';
+
     // 1. Estatísticas por Status
     const contarStatus = st => filtrados.filter(r => r.status === st).length;
-    const pct = qtd => ((qtd / total) * 100).toFixed(1).replace('.', ',') + '%';
+    const pctNum = qtd => ((qtd / total) * 100);
+    const pct = qtd => pctNum(qtd).toFixed(1).replace('.', ',') + '%';
 
     const concluidos = contarStatus('Concluído');
     const agendados = contarStatus('Agendado');
     const encaminhados = contarStatus('Encaminhado');
     const pendentes = contarStatus('Pendente');
 
-    // 2. Agrupamento por Categoria (Demanda)
+    // 2. Agrupamento por Categoria (com barra de progresso visual)
     const mapaCategorias = {};
     filtrados.forEach(r => {
         const cat = r.categoria || 'Não informada';
@@ -203,47 +217,69 @@ function gerarRelatorio() {
     });
 
     const linhasCategorias = Object.entries(mapaCategorias)
-        .sort((a, b) => b - a)
+        .sort((a, b) => b[1] - a[1])
         .map(([cat, qtd]) => `
             <tr>
-                <td>${escapar(cat)}</td>
+                <td><strong>${escapar(cat)}</strong></td>
                 <td class="txt-centro"><strong>${qtd}</strong></td>
                 <td class="txt-centro">${pct(qtd)}</td>
+                <td>
+                    <div class="barra-progresso-bg">
+                        <div class="barra-progresso-fill" style="width: ${pctNum(qtd).toFixed(0)}%"></div>
+                    </div>
+                </td>
             </tr>
         `).join('');
 
-    // 3. Agrupamento por Atendente
+    // 3. Agrupamento por Atendente (com detalhamento de concluídos)
     const mapaAtendentes = {};
     filtrados.forEach(r => {
         const atd = r.usuario || 'Não identificado';
-        mapaAtendentes[atd] = (mapaAtendentes[atd] || 0) + 1;
+        if (!mapaAtendentes[atd]) {
+            mapaAtendentes[atd] = { total: 0, concluidos: 0 };
+        }
+        mapaAtendentes[atd].total += 1;
+        if (r.status === 'Concluído') {
+            mapaAtendentes[atd].concluidos += 1;
+        }
     });
 
     const linhasAtendentes = Object.entries(mapaAtendentes)
-        .sort((a, b) => b - a)
-        .map(([atd, qtd]) => `
+        .sort((a, b) => b[1].total - a[1].total)
+        .map(([atd, info]) => `
             <tr>
-                <td>${escapar(atd)}</td>
-                <td class="txt-centro"><strong>${qtd}</strong></td>
-                <td class="txt-centro">${pct(qtd)}</td>
+                <td><strong>${escapar(atd)}</strong></td>
+                <td class="txt-centro"><strong>${info.total}</strong></td>
+                <td class="txt-centro">${info.concluidos}</td>
+                <td class="txt-centro">${pct(info.total)}</td>
             </tr>
         `).join('');
 
     // 4. Linhas Detalhadas dos Atendimentos
+    const classeStatus = st => ({
+        'Concluído': 'st-concluido',
+        'Agendado': 'st-agendado',
+        'Encaminhado': 'st-encaminhado',
+        'Pendente': 'st-pendente'
+    }[st] || '');
+
     const linhasTabela = filtrados.map((r, index) => `
         <tr>
             <td class="txt-centro">${index + 1}</td>
-            <td>${escapar(formatarData(r.data_hora))}</td>
-            <td>${escapar(r.categoria)}</td>
+            <td class="nowrap">${escapar(formatarData(r.data_hora))}</td>
+            <td><strong>${escapar(r.categoria)}</strong></td>
             <td>${escapar(r.cidadao)}</td>
-            <td>${escapar(r.telefone || '-')}</td>
+            <td class="nowrap">${escapar(r.telefone || '-')}</td>
+            <td class="nowrap">${escapar(r.CPF || r.cpf || '-')}</td>
             <td>${escapar(r.descricao)}</td>
             <td>${escapar(r.usuario || '-')}</td>
-            <td><span class="status-badge-print">${escapar(r.status)}</span></td>
+            <td class="txt-centro">
+                <span class="badge-print ${classeStatus(r.status)}">${escapar(r.status)}</span>
+            </td>
         </tr>
     `).join('');
 
-    const janela = window.open('', '_blank', 'width=1100,height=800');
+    const janela = window.open('', '_blank', 'width=1150,height=850');
 
     janela.document.write(`
         <!DOCTYPE html>
@@ -270,12 +306,15 @@ function gerarRelatorio() {
             <div class="relatorio-folha">
                 <header class="relatorio-cabecalho">
                     <div>
-                        <h1>📋 Relatório Gerencial de Atendimentos - Recepção</h1>
+                        <span class="relatorio-tag-oficial">RELATÓRIO OPERACIONAL DE ATENDIMENTO</span>
+                        <h1>📋 Controle de Atividades - Recepção</h1>
+                        <p><strong>Período dos registros:</strong> ${escapar(periodoTexto)}</p>
                         <p><strong>Filtro aplicado:</strong> ${escapar(filtroTitulo)} ${busca ? `| <strong>Busca:</strong> "${escapar(busca)}"` : ''}</p>
                     </div>
                     <div class="relatorio-meta">
                         <p><strong>Data de Emissão:</strong> ${escapar(dataEmissao)}</p>
                         <p><strong>Emitido por:</strong> ${escapar(emailUsuario || 'Recepção')}</p>
+                        <p><strong>Total de Páginas / Registros:</strong> ${total} lançamento(s)</p>
                     </div>
                 </header>
 
@@ -283,39 +322,40 @@ function gerarRelatorio() {
                     <div class="kpi-box kpi-total">
                         <span>Total de Atendimentos</span>
                         <strong>${total}</strong>
-                        <small>100% do período filtrado</small>
+                        <small>100% da base filtrada</small>
                     </div>
                     <div class="kpi-box kpi-concluido">
                         <span>Concluídos</span>
                         <strong>${concluidos}</strong>
-                        <small>${pct(concluidos)}</small>
+                        <small>${pct(concluidos)} resolvidos</small>
                     </div>
                     <div class="kpi-box kpi-agendado">
                         <span>Agendados</span>
                         <strong>${agendados}</strong>
-                        <small>${pct(agendados)}</small>
+                        <small>${pct(agendados)} marcados</small>
                     </div>
                     <div class="kpi-box kpi-encaminhado">
                         <span>Encaminhados</span>
                         <strong>${encaminhados}</strong>
-                        <small>${pct(encaminhados)}</small>
+                        <small>${pct(encaminhados)} direcionados</small>
                     </div>
                     <div class="kpi-box kpi-pendente">
                         <span>Pendentes</span>
                         <strong>${pendentes}</strong>
-                        <small>${pct(pendentes)}</small>
+                        <small>${pct(pendentes)} aguardando</small>
                     </div>
                 </section>
 
                 <section class="relatorio-resumos-grid">
                     <div class="resumo-bloco">
-                        <h2>📊 Resumo por Tipo de Demanda</h2>
+                        <h2>📊 Distribuição por Tipo de Demanda</h2>
                         <table class="relatorio-tabela">
                             <thead>
                                 <tr>
                                     <th>Categoria / Demanda</th>
                                     <th class="txt-centro">Qtd.</th>
                                     <th class="txt-centro">%</th>
+                                    <th>Participação</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -325,12 +365,13 @@ function gerarRelatorio() {
                     </div>
 
                     <div class="resumo-bloco">
-                        <h2>👤 Atendimentos por Atendente</h2>
+                        <h2>👤 Produtividade por Atendente</h2>
                         <table class="relatorio-tabela">
                             <thead>
                                 <tr>
                                     <th>Atendente</th>
-                                    <th class="txt-centro">Qtd.</th>
+                                    <th class="txt-centro">Total</th>
+                                    <th class="txt-centro">Concluídos</th>
                                     <th class="txt-centro">%</th>
                                 </tr>
                             </thead>
@@ -341,8 +382,8 @@ function gerarRelatorio() {
                     </div>
                 </section>
 
-                <section class="relatorio-detalhes">
-                    <h2>📑 Detalhamento dos Registros (${total})</h2>
+                                <section class="relatorio-detalhes">
+                    <h2>📑 Detalhamento Cronológico dos Atendimentos (${total})</h2>
                     <table class="relatorio-tabela">
                         <thead>
                             <tr>
@@ -350,10 +391,11 @@ function gerarRelatorio() {
                                 <th>Data/Hora</th>
                                 <th>Categoria</th>
                                 <th>Cidadão / Origem</th>
-                                <th>Telefone/Doc</th>
-                                <th>Descrição</th>
+                                <th>Telefone</th>
+                                <th>CPF/RG</th>
+                                <th>Descrição / Providência</th>
                                 <th>Atendente</th>
-                                <th>Status</th>
+                                <th class="txt-centro">Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -363,8 +405,14 @@ function gerarRelatorio() {
                 </section>
 
                 <footer class="relatorio-assinatura">
-                    <div class="linha-assinatura">Assinatura do Responsável pela Recepção</div>
-                    <div class="linha-assinatura">Visto da Coordenação</div>
+                    <div class="linha-assinatura">
+                        <strong>${escapar(emailUsuario || 'Responsável pelo Preenchimento')}</strong><br>
+                        <span>Responsável pela Recepção</span>
+                    </div>
+                    <div class="linha-assinatura">
+                        <strong>Coordenação / Chefia Imediata</strong><br>
+                        <span>Visto e Conferência</span>
+                    </div>
                 </footer>
             </div>
 
@@ -378,12 +426,14 @@ function gerarRelatorio() {
 
 
 
+
+
 // BUSCAR REGISTROS
 
 async function carregarRegistros() {
     if (el('tabelaCorpo')) {
         el('tabelaCorpo').innerHTML =
-            '<tr><td colspan="8">Carregando registros...</td></tr>';
+            '<tr><td colspan="9">Carregando registros...</td></tr>';
     }
 
     try {
@@ -400,7 +450,7 @@ async function carregarRegistros() {
 
         renderizarTabela();
         atualizarEstatisticas();
-        gerarRelatorio();
+        //gerarRelatorio();
 
     } catch (erro) {
         console.error(erro);
@@ -423,6 +473,7 @@ async function cadastrarRegistro(evento) {
         categoria: el('categoria').value,
         cidadao: el('cidadao').value.trim(),
         telefone: el('telefone').value.trim(),
+        cpf: el('cpf').value.trim(),
         descricao: el('descricao').value.trim(),
         status: el('status').value,
         usuario: emailUsuario || 'Não identificado'
@@ -507,25 +558,23 @@ async function excluirRegistro(id) {
 
 // LIMPAR TODOS OS REGISTROS
 
-async function limparTudo() {
-    if (!confirm('ATENÇÃO! Deseja excluir TODOS os registros do banco?')) {
-        return;
+function limparTudo() {
+    if (el('registroForm')) {
+        el('registroForm').reset();
+        setDataAtual();
     }
 
-    try {
-        await requisicaoSupabase(
-            `${TABELA}?id=gte.1`,
-            {
-                method: 'DELETE'
-            }
-        );
-
-        await carregarRegistros();
-
-    } catch (erro) {
-        mensagem('Erro ao limpar registros: ' + erro.message);
+    if (el('buscaTexto')) {
+        el('buscaTexto').value = '';
     }
+
+    if (el('filtroCategoria')) {
+        el('filtroCategoria').value = '';
+    }
+
+    renderizarTabela();
 }
+
 
 // DATA ATUAL
 
@@ -594,6 +643,7 @@ function renderizarTabela() {
             r.cidadao,
             r.descricao,
             r.telefone,
+            r.cpf,
             r.categoria,
             r.usuario
         ].join(' ').toLowerCase();
@@ -617,8 +667,9 @@ function renderizarTabela() {
                     ${escapar(r.categoria)}
                 </span>
             </td>
-            <td>${escapar(r.cidadao)}</td>
+            <td>${escapar(r.cidadao)}</td>            
             <td>${escapar(r.telefone || '-')}</td>
+            <td>${escapar(r.cpf || '-')}</td>
             <td>${escapar(r.descricao)}</td>
             <td>${escapar(r.usuario || '-')}</td>
             <td>
