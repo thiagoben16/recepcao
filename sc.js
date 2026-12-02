@@ -165,20 +165,8 @@ function gerarRelatorio() {
     const busca = el('buscaTexto') ? el('buscaTexto').value.toLowerCase().trim() : '';
     const categoria = el('filtroCategoria') ? el('filtroCategoria').value : '';
 
-    const filtrados = registros.filter(r => {
-        const texto = [
-            r.cidadao,
-            r.descricao,
-            r.telefone,
-            r.CPF,
-            r.cpf,
-            r.categoria,
-            r.usuario
-        ].join(' ').toLowerCase();
+    const filtrados = obterRegistrosFiltrados();
 
-        return (!categoria || r.categoria === categoria) &&
-            texto.includes(busca);
-    });
 
     if (!filtrados.length) {
         mensagem('Não há registros para gerar relatório com os filtros atuais.');
@@ -564,16 +552,14 @@ function limparTudo() {
         setDataAtual();
     }
 
-    if (el('buscaTexto')) {
-        el('buscaTexto').value = '';
-    }
-
-    if (el('filtroCategoria')) {
-        el('filtroCategoria').value = '';
-    }
+    if (el('buscaTexto')) el('buscaTexto').value = '';
+    if (el('filtroCategoria')) el('filtroCategoria').value = '';
+    if (el('dataInicio')) el('dataInicio').value = '';
+    if (el('dataFim')) el('dataFim').value = '';
 
     renderizarTabela();
 }
+
 
 
 // DATA ATUAL
@@ -630,6 +616,35 @@ function getBadgeClass(categoria) {
     return classes[categoria] || 'cat-Demais';
 }
 
+function obterRegistrosFiltrados() {
+    const busca = el('buscaTexto') ? el('buscaTexto').value.toLowerCase().trim() : '';
+    const categoria = el('filtroCategoria') ? el('filtroCategoria').value : '';
+    const dataInicio = el('dataInicio') ? el('dataInicio').value : '';
+    const dataFim = el('dataFim') ? el('dataFim').value : '';
+
+    return registros.filter(r => {
+        const texto = [
+            r.cidadao,
+            r.descricao,
+            r.telefone,
+            r.CPF,
+            r.cpf,
+            r.categoria,
+            r.usuario
+        ].join(' ').toLowerCase();
+
+        const dataRegistro = r.data_hora ? String(r.data_hora).slice(0, 10) : '';
+
+        const passouTexto = texto.includes(busca);
+        const passouCategoria = !categoria || r.categoria === categoria;
+        const passouInicio = !dataInicio || (dataRegistro && dataRegistro >= dataInicio);
+        const passouFim = !dataFim || (dataRegistro && dataRegistro <= dataFim);
+
+        return passouTexto && passouCategoria && passouInicio && passouFim;
+    });
+}
+
+
 // RENDERIZAR TABELA
 
 function renderizarTabela() {
@@ -638,20 +653,8 @@ function renderizarTabela() {
     const busca = el('buscaTexto') ? el('buscaTexto').value.toLowerCase().trim() : '';
     const categoria = el('filtroCategoria') ? el('filtroCategoria').value : '';
 
-    const filtrados = registros.filter(r => {
-        const texto = [
-            r.cidadao,
-            r.descricao,
-            r.telefone,
-            r.cpf,
-            r.categoria,
-            r.usuario
-        ].join(' ').toLowerCase();
+   const filtrados = obterRegistrosFiltrados();
 
-
-        return (!categoria || r.categoria === categoria) &&
-            texto.includes(busca);
-    });
 
     if (!filtrados.length) {
         el('tabelaCorpo').innerHTML =
@@ -750,6 +753,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el('btnRelatorio')) {
         el('btnRelatorio').addEventListener('click', gerarRelatorio);
     }
+    if (el('dataInicio')) el('dataInicio').addEventListener('change', renderizarTabela);
+    if (el('dataFim')) el('dataFim').addEventListener('change', renderizarTabela);
+
 
 
     if (el('tabelaCorpo')) {

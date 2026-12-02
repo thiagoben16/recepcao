@@ -337,6 +337,12 @@ select:focus {
     width: auto;
 }
 
+.filters input[type="date"] {
+    min-width: 145px;
+    width: auto;
+}
+
+
 .table-responsive {
     width: 100%;
     overflow-x: auto;
